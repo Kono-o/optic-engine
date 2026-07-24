@@ -14,11 +14,74 @@ use optic_online::NetworkHandle;
 
 use crate::{FpsLimit, Runtime, Time};
 
+/// Builder for configuring and launching a game.
+///
+/// Sets window title, size, and other options before starting the event loop.
+/// Call `.run(runtime)` to launch, or `.build(runtime)` to get a [`Game`].
+///
+/// ```ignore
+/// use optic_loop::GameBuilder;
+///
+/// GameBuilder::new()
+///     .with_title("My Game")
+///     .with_size(Size2D::new(960, 540))
+///     .run(MyRuntime);
+/// ```
+pub struct GameBuilder {
+    title: String,
+    size: Size2D,
+}
+
+impl GameBuilder {
+    pub fn new() -> Self {
+        Self {
+            title: "OPTIC GAME".to_string(),
+            size: Size2D::new(800, 600),
+        }
+    }
+
+    pub fn with_title(mut self, title: &str) -> Self {
+        self.title = title.to_string();
+        self
+    }
+
+    pub fn with_size(mut self, size: Size2D) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Create a [`Game`] with the configured options, returning a result.
+    pub fn logic<R: Runtime + 'static>(self, runtime: R) -> OpticResult<Game> {
+        Game::new_with_options(&self.title, self.size, runtime)
+    }
+
+    /// Create and run the game. Logs errors and exits on failure.
+    pub fn run<R: Runtime + 'static>(self, runtime: R) {
+        match self.logic(runtime) {
+            Ok(game) => {
+                game.start();
+                end(SUCCESS);
+            }
+            Err(e) => {
+                log_error!("{}", e);
+                end(ERROR);
+            }
+        }
+    }
+}
+
+impl Default for GameBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// The top-level engine struct that owns the renderer, window, camera, audio, and event loop.
 ///
 /// Aggregates all engine subsystems and runs the three-phase frame loop (physics, update, render)
-/// at independently configurable rates. You implement the Runtime trait and pass it to Game::run()
-/// to start your application. All fields are public so Runtime methods can access subsystems directly.
+/// at independently configurable rates. You implement the Runtime trait and pass it to
+/// [`GameBuilder`] or [`Game::run`] to start your application. All fields are public so Runtime
+/// methods can access subsystems directly.
 pub struct Game {
     pub renderer: GPU,
     pub camera: Camera,
@@ -41,11 +104,18 @@ pub struct Game {
 }
 
 impl Game {
-    /// Creates a new game with a 500x500 window and a crimson background.
+    /// Creates a new game with a 800x600 window and a crimson background.
     pub fn new<R: Runtime + 'static>(runtime: R) -> OpticResult<Game> {
-        let size = Size2D::new(500,500);
+        Self::new_with_options("OPTIC GAME", Size2D::new(800, 600), runtime)
+    }
+
+    /// Creates a new game with a custom title and window size.
+    pub fn new_with_options<R: Runtime + 'static>(
+        title: &str,
+        size: Size2D,
+        runtime: R,
+    ) -> OpticResult<Game> {
         let bg_color = CRIMSON;
-        let title = "OPTIC GAME";
         let el = EventLoop::builder()
            .build()
            .map_err(|e| optic_core::OpticError::custom(&format!("event loop creation failed: {e}")))?;
@@ -97,6 +167,11 @@ impl Game {
                 end(ERROR);
             }
         }
+    }
+
+    /// Run the game loop, consuming self.
+    pub fn run_instance(self) {
+        self.start();
     }
 
     fn start(mut self) {

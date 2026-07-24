@@ -41,6 +41,8 @@
 //!             └───────────────┘
 //! ```
 
+pub mod prelude;
+
 #[cfg(feature = "core")]
 pub use optic_core::*;
 #[cfg(feature = "file")]
@@ -51,7 +53,7 @@ pub use optic_render::*;
 pub use optic_window::*;
 #[cfg(feature = "sound")]
 pub use optic_sound::*;
-#[cfg(feature = "minimal")]
+#[cfg(feature = "optic-loop")]
 pub use optic_loop::*;
 #[cfg(feature = "online")]
 pub use optic_online::*;

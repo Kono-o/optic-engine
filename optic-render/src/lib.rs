@@ -257,3 +257,4 @@ pub use glraw::*;
 pub use handles::*;
 pub use renderer::*;
 pub use util::*;
+pub use asset::*;
