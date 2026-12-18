@@ -14,6 +14,8 @@ use optic_online::NetworkHandle;
 
 use crate::{FpsLimit, Runtime, Time};
 
+const SURFACE_INDEX: usize = 0;
+
 /// Builder for configuring and launching a game.
 ///
 /// Sets window title, size, and other options before starting the event loop.
@@ -91,7 +93,6 @@ pub struct Game {
     pub audio: AudioEngine,
 
     event_loop: Option<EventLoop<()>>,
-    surface_index: usize,
     gilrs: Gilrs,
     runtime: Option<Box<dyn Runtime>>,
     running: bool,
@@ -119,7 +120,7 @@ impl Game {
         let el = EventLoop::builder()
            .build()
            .map_err(|e| optic_core::OpticError::custom(&format!("event loop creation failed: {e}")))?;
-        let window = Window::new(&el, title, size);
+        let window = Window::new(&el, title, size)?;
         let actual_size = window.size();
         let handle = window.raw_handle()
             .ok_or_else(|| optic_core::OpticError::custom("failed to get raw window handle"))?;
@@ -130,7 +131,6 @@ impl Game {
         gpu.ctx().set_vsync(true);
         gpu.set_canvas_size(actual_size);
         gpu.set_bg_color(bg_color);
-        let surface_index = 0;
 
         let gilrs = Gilrs::new()
             .map_err(|e| optic_core::OpticError::custom(&format!("gilrs init failed: {e}")))?;
@@ -143,7 +143,6 @@ impl Game {
             audio,
             event_loop: Some(el),
             window,
-            surface_index,
             gilrs,
             runtime: Some(Box::new(runtime)),
             running: true,
@@ -244,7 +243,6 @@ impl Game {
 
 impl ApplicationHandler for Game {
     fn resumed(&mut self, _el: &ActiveEventLoop) {
-        self.time.start_time = std::time::Instant::now();
         self.time.prev_time = std::time::Instant::now();
         self.time.prev_sec = std::time::Instant::now();
     }
@@ -259,12 +257,12 @@ impl ApplicationHandler for Game {
         if self.window.id().unwrap() != id { return; }
 
         match &event {
-            WindowEvent::Resized(_size) => {
-                self.renderer.ctx_mut().resize_window(self.surface_index, self.window.size());
-                let _ = self.renderer.ctx().make_current(self.surface_index);
+            WindowEvent::Resized(size) => {
+                self.renderer.ctx_mut().resize_window(SURFACE_INDEX, self.window.size());
+                let _ = self.renderer.ctx().make_current(SURFACE_INDEX);
                 self.renderer.set_canvas_size(self.window.size());
                 self.camera.set_size(self.window.size());
-                if !self.resized_once && (_size.width != self.requested_size.w || _size.height != self.requested_size.h) {
+                if !self.resized_once && (size.width != self.requested_size.w || size.height != self.requested_size.h) {
                     self.resized_once = true;
                     self.window.set_size(self.requested_size);
                 }
@@ -312,7 +310,7 @@ impl ApplicationHandler for Game {
             net.poll(&mut self.events.network);
         }
 
-        let _ = self.renderer.ctx().make_current(self.surface_index);
+        let _ = self.renderer.ctx().make_current(SURFACE_INDEX);
         self.renderer.clear();
         self.time.update();
 
@@ -336,7 +334,7 @@ impl ApplicationHandler for Game {
         self.run_frame(frame_delta);
 
         // Present
-        let _ = self.renderer.ctx().swap_buffers(self.surface_index);
+        let _ = self.renderer.ctx().swap_buffers(SURFACE_INDEX);
         self.events.end_frame();
         self.window.request_redraw();
 
@@ -346,8 +344,8 @@ impl ApplicationHandler for Game {
             FpsLimit::VSync => {
                 // swap interval already performed pacing
             }
-            FpsLimit::Limited(target_fps) => {
-                if let Some(target_frame_time) = FpsLimit::Limited(*target_fps).target_frame_time() {
+            FpsLimit::Limited(_target_fps) => {
+                if let Some(target_frame_time) = self.time.fps_limit().target_frame_time() {
                     let elapsed = self.time.frame_elapsed();
                     if elapsed < target_frame_time {
                         self.time.sleep(target_frame_time - elapsed);

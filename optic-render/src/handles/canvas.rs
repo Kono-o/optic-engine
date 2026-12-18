@@ -115,9 +115,11 @@ impl Canvas {
         let fbo_id = unsafe {
             let mut id = 0;
             gl::GenFramebuffers(1, &mut id);
+            crate::stats::created(crate::stats::GlObject::Framebuffer);
             gl::BindFramebuffer(gl::FRAMEBUFFER, id);
             id
         };
+        check_gl_error("GenFramebuffers");
 
         let mut color_texs: Vec<Texture2D> = Vec::new();
         let mut msaa_rbos: Vec<u32> = Vec::new();
@@ -159,6 +161,7 @@ impl Canvas {
                 let rbo = unsafe {
                     let mut id = 0;
                     gl::GenRenderbuffers(1, &mut id);
+                    crate::stats::created(crate::stats::GlObject::Renderbuffer);
                     gl::BindRenderbuffer(gl::RENDERBUFFER, id);
                     gl::RenderbufferStorageMultisample(
                         gl::RENDERBUFFER, msaa_s as i32, internal as u32, size.w as i32, size.h as i32,
@@ -186,6 +189,7 @@ impl Canvas {
                 let rbo = unsafe {
                     let mut id = 0;
                     gl::GenRenderbuffers(1, &mut id);
+                    crate::stats::created(crate::stats::GlObject::Renderbuffer);
                     gl::BindRenderbuffer(gl::RENDERBUFFER, id);
                     gl::RenderbufferStorage(gl::RENDERBUFFER, internal as u32, size.w as i32, size.h as i32);
                     gl::FramebufferRenderbuffer(gl::FRAMEBUFFER, att, gl::RENDERBUFFER, id);
@@ -200,6 +204,7 @@ impl Canvas {
             resolve_fbo_id = unsafe {
                 let mut id = 0;
                 gl::GenFramebuffers(1, &mut id);
+                crate::stats::created(crate::stats::GlObject::Framebuffer);
                 gl::BindFramebuffer(gl::FRAMEBUFFER, id);
                 id
             };
@@ -246,19 +251,24 @@ impl Canvas {
         }
 
         let complete = unsafe { gl::CheckFramebufferStatus(gl::FRAMEBUFFER) };
+        check_gl_error("CheckFramebufferStatus");
         unsafe { gl::BindFramebuffer(gl::FRAMEBUFFER, 0); }
 
         if complete != gl::FRAMEBUFFER_COMPLETE {
             unsafe {
                 gl::DeleteFramebuffers(1, &fbo_id);
+                crate::stats::deleted(crate::stats::GlObject::Framebuffer);
                 if resolve_fbo_id != 0 {
                     gl::DeleteFramebuffers(1, &resolve_fbo_id);
+                    crate::stats::deleted(crate::stats::GlObject::Framebuffer);
                 }
                 for &rbo in &msaa_rbos {
                     gl::DeleteRenderbuffers(1, &rbo);
+                    crate::stats::deleted(crate::stats::GlObject::Renderbuffer);
                 }
                 if depth_stencil_rbo != 0 {
                     gl::DeleteRenderbuffers(1, &depth_stencil_rbo);
+                    crate::stats::deleted(crate::stats::GlObject::Renderbuffer);
                 }
             }
             for tex in &color_texs {
@@ -316,6 +326,8 @@ impl Canvas {
 
     /// Resizes the canvas by recreating the framebuffer with a new size.
     ///
+    /// Cleans up the old framebuffer resources before creating the new one.
+    ///
     /// # Errors
     ///
     /// Propagates errors from [`Canvas::new`] if the recreated framebuffer
@@ -324,6 +336,7 @@ impl Canvas {
         let mut new_desc = self.desc.clone();
         new_desc.size = new_size;
         let new_canvas = Canvas::new(&new_desc)?;
+        self.delete_resources();
         *self = new_canvas;
         Ok(())
     }
@@ -476,30 +489,50 @@ impl Canvas {
     }
 
     /// Deletes all GL resources (FBOs, RBOs, textures).
-    pub fn delete(self) {
+    pub fn delete(mut self) {
+        self.delete_resources();
+        // Mark as freed so `Drop` does not delete the same GL names again
+        // (they may already belong to newer objects).
+        self.fbo_id = 0;
+    }
+
+    fn delete_resources(&self) {
         unsafe {
             gl::DeleteFramebuffers(1, &self.fbo_id);
+            crate::stats::deleted(crate::stats::GlObject::Framebuffer);
             if self.resolve_fbo_id != 0 {
                 gl::DeleteFramebuffers(1, &self.resolve_fbo_id);
+                crate::stats::deleted(crate::stats::GlObject::Framebuffer);
             }
             for &rbo in &self.msaa_rbos {
                 gl::DeleteRenderbuffers(1, &rbo);
+                crate::stats::deleted(crate::stats::GlObject::Renderbuffer);
             }
             if self.depth_stencil_rbo != 0 {
                 gl::DeleteRenderbuffers(1, &self.depth_stencil_rbo);
+                crate::stats::deleted(crate::stats::GlObject::Renderbuffer);
             }
         }
-        for tex in self.color_texs {
-            tex.delete();
+        for tex in &self.color_texs {
+            delete_texture(tex.id);
         }
-        if let Some(tex) = self.depth_tex {
-            tex.delete();
+        if let Some(ref tex) = self.depth_tex {
+            delete_texture(tex.id);
         }
     }
 
     fn resolve_if_needed(&self) {
         if self.resolve_fbo_id != 0 {
             self.resolve();
+        }
+    }
+}
+
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        // Only call GL if a context is likely active (non-zero fbo indicates GPU resources exist).
+        if self.fbo_id != 0 {
+            self.delete_resources();
         }
     }
 }
@@ -516,6 +549,7 @@ fn create_empty_tex(size: Size2D, fmt: &ImgFormat, filter: ImgFilter, wrap: ImgW
     unsafe {
         let mut id = 0;
         gl::GenTextures(1, &mut id);
+        crate::stats::created(crate::stats::GlObject::Texture);
         gl::BindTexture(gl::TEXTURE_2D, id);
 
         let (min_fil, mag_fil) = match filter {
@@ -547,6 +581,7 @@ fn create_rbo_storage_msaa(size: Size2D, samples: u32, fmt: &ImgFormat, _stencil
     unsafe {
         let mut id = 0;
         gl::GenRenderbuffers(1, &mut id);
+        crate::stats::created(crate::stats::GlObject::Renderbuffer);
         gl::BindRenderbuffer(gl::RENDERBUFFER, id);
         let (_base, sized, _pix_type) = fmt_to_gl(fmt);
         gl::RenderbufferStorageMultisample(
@@ -562,6 +597,7 @@ fn create_depth_tex(size: Size2D, stencil: bool, compare: bool) -> u32 {
     unsafe {
         let mut id = 0;
         gl::GenTextures(1, &mut id);
+        crate::stats::created(crate::stats::GlObject::Texture);
         gl::BindTexture(gl::TEXTURE_2D, id);
         gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::NEAREST as i32);
         gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::NEAREST as i32);
@@ -633,3 +669,25 @@ pub enum RenderTarget<'a> {
     Screen,
     Canvas(&'a Canvas),
 }
+
+/// In debug builds, checks for pending GL errors and panics with a descriptive message.
+/// No-op in release builds.
+#[cfg(debug_assertions)]
+pub(crate) fn check_gl_error(context: &str) {
+    unsafe {
+        loop {
+            match gl::GetError() {
+                gl::NO_ERROR => break,
+                gl::INVALID_ENUM => panic!("GL error: INVALID_ENUM at {context}"),
+                gl::INVALID_VALUE => panic!("GL error: INVALID_VALUE at {context}"),
+                gl::INVALID_OPERATION => panic!("GL error: INVALID_OPERATION at {context}"),
+                gl::OUT_OF_MEMORY => panic!("GL error: OUT_OF_MEMORY at {context}"),
+                code => panic!("GL error: {:#x} at {context}", code),
+            }
+        }
+    }
+}
+
+#[cfg(not(debug_assertions))]
+#[inline(always)]
+pub(crate) fn check_gl_error(_context: &str) {}

@@ -35,7 +35,7 @@ use crate::{componentwise_min, componentwise_max, Components, Size2D};
 /// ```
 ///
 /// Implements [`Components<f64, 2>`].
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Coord2D {
     pub x: f64,
     pub y: f64,
@@ -120,7 +120,7 @@ impl Coord2D {
 /// `CoordOffset` represents the difference between two [`Coord2D`] points.
 /// It supports vector arithmetic: addition, subtraction, scalar multiplication,
 /// negation, normalization, and dot products.
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct CoordOffset {
     pub x: f64,
     pub y: f64,
@@ -169,9 +169,9 @@ impl CoordOffset {
     pub fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
-    /// True if both components are exactly zero.
+    /// True if both components are approximately zero (within `f64::EPSILON`).
     pub fn is_zero(&self) -> bool {
-        self.x == 0.0 && self.y == 0.0
+        self.x.abs() < f64::EPSILON && self.y.abs() < f64::EPSILON
     }
     /// Euclidean length.
     pub fn length(&self) -> f64 {
@@ -211,12 +211,16 @@ impl CoordOffset {
     pub fn perpendicular(&self) -> CoordOffset {
         CoordOffset { x: -self.y, y: self.x }
     }
-    /// Reflect this vector across a surface with the given normal.
+    /// Reflect this vector across a surface with the given unit normal.
+    ///
+    /// The `normal` must be a unit vector (length ≈ 1.0) for correct results.
     pub fn reflect(&self, normal: CoordOffset) -> CoordOffset {
         *self - normal * 2.0 * self.dot(normal)
     }
-    /// Project this vector onto another.
+    /// Project this vector onto another. Returns zero if `onto` is near-zero.
     pub fn project(&self, onto: CoordOffset) -> CoordOffset {
-        onto * (self.dot(onto) / onto.length_squared())
+        let len_sq = onto.length_squared();
+        if len_sq < f64::EPSILON { return CoordOffset::zero(); }
+        onto * (self.dot(onto) / len_sq)
     }
 }

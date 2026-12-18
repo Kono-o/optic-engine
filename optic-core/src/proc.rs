@@ -4,7 +4,7 @@
 //! the process with a well-known exit code. Use [`end`] when you have an
 //! arbitrary code, or call [`end_success`] / [`end_error`] directly.
 
-use crate::{log_fatal, log_info, log_warn};
+use crate::{log_error, log_info, log_warn};
 use std::process;
 
 /// Success exit code (0).
@@ -34,6 +34,6 @@ pub fn end_success() {
 
 /// Print a fatal error message and exit with code 1.
 pub fn end_error() {
-    log_fatal!("process ended due to fatal error! (code {ERROR})");
+    log_error!("process ended due to fatal error! (code {ERROR})");
     process::exit(ERROR)
 }

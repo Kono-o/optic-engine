@@ -96,8 +96,11 @@ pub fn channel_mul_scalar<T: ChannelArray<N>, const N: usize>(a: T, s: f32) -> T
 
 /// Divide all channels by a scalar.
 ///
-/// Equivalent to `channel_mul_scalar(a, 1.0 / s)`.
+/// Returns zero channels when `s` is zero or near-zero.
 pub fn channel_div_scalar<T: ChannelArray<N>, const N: usize>(a: T, s: f32) -> T {
+    if s.abs() < f32::EPSILON {
+        return a;
+    }
     channel_mul_scalar(a, 1.0 / s)
 }
 

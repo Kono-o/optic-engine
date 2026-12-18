@@ -153,7 +153,9 @@ impl Gradient {
     pub fn add_stop(&mut self, position: f32, color: impl ToRgba) -> &mut Self {
         let pos = position.clamp(0.0, 1.0);
         let stop = GradientStop { position: pos, color: color.to_rgba() };
-        let idx = self.stops.binary_search_by(|s| s.position.partial_cmp(&pos).unwrap()).unwrap_or_else(|e| e);
+        let idx = self.stops.binary_search_by(|s| {
+            s.position.partial_cmp(&pos).unwrap_or(std::cmp::Ordering::Less)
+        }).unwrap_or_else(|e| e);
         self.stops.insert(idx, stop);
         self
     }
@@ -217,7 +219,9 @@ impl Gradient {
             }
         };
         let t = t.clamp(0.0, 1.0);
-        let i = match self.stops.binary_search_by(|s| s.position.partial_cmp(&t).unwrap()) {
+        let i = match self.stops.binary_search_by(|s| {
+            s.position.partial_cmp(&t).unwrap_or(std::cmp::Ordering::Less)
+        }) {
             Ok(i) => i,
             Err(i) => {
                 if i == 0 { return self.stops[0].color; }
@@ -302,7 +306,7 @@ impl Gradient {
         for s in &mut self.stops {
             s.position = 1.0 - s.position;
         }
-        self.stops.sort_by(|a, b| a.position.partial_cmp(&b.position).unwrap());
+        self.stops.sort_by(|a, b| a.position.partial_cmp(&b.position).unwrap_or(std::cmp::Ordering::Equal));
         self
     }
 

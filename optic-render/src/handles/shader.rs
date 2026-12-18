@@ -348,6 +348,7 @@ pub fn link_program(vert: &str, frag: &str) -> OpticResult<u32> {
 
     unsafe {
         let program = gl::CreateProgram();
+        crate::stats::created(crate::stats::GlObject::Program);
         gl::AttachShader(program, v_id);
         gl::AttachShader(program, f_id);
         gl::LinkProgram(program);
@@ -367,6 +368,7 @@ pub fn link_program(vert: &str, frag: &str) -> OpticResult<u32> {
             );
             let msg = String::from_utf8_lossy(&log).to_string();
             gl::DeleteProgram(program);
+            crate::stats::deleted(crate::stats::GlObject::Program);
             return Err(OpticError::new(OpticErrorKind::Shader, &msg));
         }
         Ok(program)
@@ -386,6 +388,7 @@ pub fn link_compute_program(src: &str) -> OpticResult<u32> {
 
     unsafe {
         let program = gl::CreateProgram();
+        crate::stats::created(crate::stats::GlObject::Program);
         gl::AttachShader(program, c_id);
         gl::LinkProgram(program);
 
@@ -403,6 +406,7 @@ pub fn link_compute_program(src: &str) -> OpticResult<u32> {
             );
             let msg = String::from_utf8_lossy(&log).to_string();
             gl::DeleteProgram(program);
+            crate::stats::deleted(crate::stats::GlObject::Program);
             return Err(OpticError::new(OpticErrorKind::Shader, &msg));
         }
         Ok(program)
@@ -411,7 +415,11 @@ pub fn link_compute_program(src: &str) -> OpticResult<u32> {
 
 /// Deletes a GL program object.
 pub fn delete_program(id: u32) {
+    if id == 0 {
+        return;
+    }
     unsafe { gl::DeleteProgram(id); }
+    crate::stats::deleted(crate::stats::GlObject::Program);
 }
 
 #[cfg(test)]

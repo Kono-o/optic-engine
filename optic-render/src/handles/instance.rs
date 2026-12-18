@@ -652,6 +652,18 @@ impl InstanceBuffer {
     /// Returns `true` if no instances are active.
     pub fn is_empty(&self) -> bool { self.count == 0 }
 
+    /// Deletes the GPU buffer.
+    ///
+    /// Meshes that had this buffer attached with `set_instances` must not
+    /// be drawn instanced afterwards; call `set_instances` again with a live
+    /// buffer first.
+    pub fn delete(self) {
+        if self.buf_id != 0 {
+            unsafe { gl::DeleteBuffers(1, &self.buf_id); }
+            crate::stats::deleted(crate::stats::GlObject::Buffer);
+        }
+    }
+
     /// Removes all instances without deallocating (O(1)).
     pub fn clear(&mut self) {
         self.count = 0;
@@ -1351,6 +1363,7 @@ impl InstanceBuffer {
 fn create_instance_buffer() -> u32 {
     let mut id = 0u32;
     unsafe { gl::GenBuffers(1, &mut id); }
+    crate::stats::created(crate::stats::GlObject::Buffer);
     id
 }
 

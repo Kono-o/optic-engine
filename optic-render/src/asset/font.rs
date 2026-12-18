@@ -144,6 +144,7 @@ impl FontFamilyFile {
 
                     let row = next_gid / per_row;
                     let col = next_gid % per_row;
+                    if row >= per_row { break; }
                     let dx = col * glyph_cell;
                     let dy = row * glyph_cell;
 

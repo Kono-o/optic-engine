@@ -13,7 +13,7 @@
 /// Switching to `Points` or `WireFrame` is useful during debugging to
 /// inspect geometry, while `Filled` is the standard mode for production
 /// rendering.
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum PolygonMode {
     /// Render each vertex as a point. Useful for particle systems or
     /// debug visualizations.
@@ -33,7 +33,7 @@ pub enum PolygonMode {
 /// triangles the viewer cannot see. A developer sets this to match the
 /// winding order convention used by their 3D models — the wrong setting
 /// will cause faces to disappear from the wrong side.
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CullFace {
     /// Cull faces with clockwise winding order.
     Clock,
@@ -47,7 +47,7 @@ pub enum CullFace {
 /// most common choice is `Triangles`; `Strip` reduces vertex redundancy
 /// for connected geometry, while `Lines` and `Points` are used for debug
 /// visualizations or particle effects.
-#[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum DrawMode {
     /// Individual, unconnected vertices.
     Points,
@@ -70,7 +70,7 @@ pub enum DrawMode {
 /// is not needed (e.g. a greyscale heightmap only needs `R`).
 ///
 /// Each variant carries the per-channel bit depth (e.g. `RGBA(8)` = 4×8-bit).
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ImgFormat {
     /// Single-channel (grayscale) image.
     R(u8),
@@ -102,18 +102,21 @@ impl ImgFormat {
         }
     }
     /// Total bytes per pixel (channels × bit_depth / 8).
-    pub fn pixel_size(&self) -> u8 {
-        self.channels() * self.bit_depth() / 8
+    pub fn pixel_size(&self) -> u32 {
+        self.channels() as u32 * self.bit_depth() as u32 / 8
     }
     /// Construct from channel count and bit depth.
     ///
-    /// Channels ≥ 4 produce `RGBA`. Unknown channels default to `RGBA`.
+    /// # Panics
+    ///
+    /// Panics if `channels` is not 1, 2, 3, or 4.
     pub fn new(channels: u8, bit_depth: u8) -> ImgFormat {
         match channels {
             1 => ImgFormat::R(bit_depth),
             2 => ImgFormat::RG(bit_depth),
             3 => ImgFormat::RGB(bit_depth),
-            _ => ImgFormat::RGBA(bit_depth),
+            4 => ImgFormat::RGBA(bit_depth),
+            _ => panic!("ImgFormat::new: channels must be 1-4, got {channels}"),
         }
     }
 }
@@ -124,7 +127,7 @@ impl ImgFormat {
 /// pixel. Choose `Closest` for pixel-art or retro aesthetics where you
 /// want sharp edges, or `Linear` for smooth, photographic textures. This
 /// is set per-texture when configuring material properties.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImgFilter {
     /// Nearest-neighbor filtering — picks the closest texel. Produces
     /// sharp, pixelated results. Ideal for pixel art and retro aesthetics.
@@ -140,7 +143,7 @@ pub enum ImgFilter {
 /// normalised [0, 1] range. `Repeat` is the default for tiled surfaces
 /// like floors and walls, `Extend` for HUD elements and skyboxes, and
 /// `Clip` for decals that should fade to transparent at their edges.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImgWrap {
     /// Tile the texture by repeating it at integer boundaries. The default
     /// for most tiling textures (floors, walls, …).

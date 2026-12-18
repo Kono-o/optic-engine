@@ -84,7 +84,8 @@ impl From<RGBA> for HSV { fn from(rgba: RGBA) -> Self { HSV::from_rgba(rgba) } }
 impl From<RGBA> for HSL { fn from(rgba: RGBA) -> Self { HSL::from_rgba(rgba) } }
 
 pub(crate) fn hsv_to_rgba(hsv: HSV) -> RGBA {
-    let h = hsv.h / 60.0;
+    let h = ((hsv.h % 360.0) + 360.0) % 360.0;
+    let h = h / 60.0;
     let s = hsv.s;
     let v = hsv.v;
     let i = h.floor() as i32;

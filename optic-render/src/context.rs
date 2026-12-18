@@ -121,16 +121,28 @@ fn create_display_and_context() -> OpticResult<(egl::Instance<egl::Static>, egl:
 
     let mut configs = Vec::with_capacity(1);
     egl_instance.choose_config(display, &CONFIG_ATTRIBS, &mut configs)
-        .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("EGL config failed: {e}")))?;
+        .map_err(|e| {
+            let _ = egl_instance.terminate(display);
+            OpticError::new(OpticErrorKind::OpenGL, &format!("EGL config failed: {e}"))
+        })?;
 
     let config = *configs.first()
-        .ok_or_else(|| OpticError::new(OpticErrorKind::OpenGL, "no suitable EGL config"))?;
+        .ok_or_else(|| {
+            let _ = egl_instance.terminate(display);
+            OpticError::new(OpticErrorKind::OpenGL, "no suitable EGL config")
+        })?;
 
     egl_instance.bind_api(egl::OPENGL_API)
-        .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("EGL bind API failed: {e}")))?;
+        .map_err(|e| {
+            let _ = egl_instance.terminate(display);
+            OpticError::new(OpticErrorKind::OpenGL, &format!("EGL bind API failed: {e}"))
+        })?;
 
     let context = egl_instance.create_context(display, config, None, &GL_ATTRIBS)
-        .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("EGL context creation failed: {e}")))?;
+        .map_err(|e| {
+            let _ = egl_instance.terminate(display);
+            OpticError::new(OpticErrorKind::OpenGL, &format!("EGL context creation failed: {e}"))
+        })?;
 
     Ok((egl_instance, display, context, config))
 }
@@ -213,10 +225,19 @@ impl RenderContext {
         let (egl_instance, display, context, config) = create_display_and_context()?;
 
         let pbuffer = egl_instance.create_pbuffer_surface(display, config, &PBUFFER_ATTRIBS)
-            .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("pbuffer creation failed: {e}")))?;
+            .map_err(|e| {
+                let _ = egl_instance.destroy_context(display, context);
+                let _ = egl_instance.terminate(display);
+                OpticError::new(OpticErrorKind::OpenGL, &format!("pbuffer creation failed: {e}"))
+            })?;
 
         egl_instance.make_current(display, Some(pbuffer), Some(pbuffer), Some(context))
-            .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("make current failed: {e}")))?;
+            .map_err(|e| {
+                let _ = egl_instance.destroy_surface(display, pbuffer);
+                let _ = egl_instance.destroy_context(display, context);
+                let _ = egl_instance.terminate(display);
+                OpticError::new(OpticErrorKind::OpenGL, &format!("make current failed: {e}"))
+            })?;
 
         gl::load_with(|s| {
             egl_instance.get_proc_address(s)
@@ -299,7 +320,10 @@ impl RenderContext {
         egl_instance.initialize(display)
             .map_err(|e| OpticError::new(OpticErrorKind::OpenGL, &format!("EGL init failed: {e}")))?;
 
-        let native = raw_handle_to_native(raw_handle)?;
+        let native = match raw_handle_to_native(raw_handle) {
+            Ok(n) => n,
+            Err(e) => { let _ = egl_instance.terminate(display); return Err(e); }
+        };
 
         let visual_id: Option<u32> = match raw_handle {
             RawWindowHandle::Xlib(h) => Some(h.visual_id as u32),
@@ -317,8 +341,9 @@ impl RenderContext {
             Ok(ctx) => Ok(ctx),
             Err(_) if visual_id.is_some() => {
                 Self::try_create_windowed(&egl_instance, display, native, size, None)
+                    .map_err(|e| { let _ = egl_instance.terminate(display); e })
             }
-            Err(e) => Err(e),
+            Err(e) => { let _ = egl_instance.terminate(display); Err(e) }
         }
     }
 

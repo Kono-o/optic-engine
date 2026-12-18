@@ -81,6 +81,7 @@ optic-render/
     │   ├── shader.rs                   Shader, Workers, Slot
     │   ├── text.rs                     Text2D, Text3D (BBCode instanced text)
     │   └── texture.rs                  Texture2D (GPU texture handle)
+    ├── stats.rs                        GpuStats, gpu_stats (live GL object counters)
     ├── text/
     │   ├── mod.rs                      Text rendering docs
     │   ├── bbcode.rs                   BBCode parser
@@ -1632,6 +1633,7 @@ pub struct GPU {
 | `pub fn lang_version(&self) -> &str` | GLSL version string |
 | `pub fn name(&self) -> &str` | Renderer name |
 | `pub fn log_backend_info(&self)` | Log GL info to stdout |
+| `pub fn stats(&self) -> GpuStats` | Live GL objects created by the engine (see [GpuStats](#gpustats)) |
 | `pub fn log_info(&self)` | Log all GPU info |
 
 #### State
@@ -1687,6 +1689,34 @@ pub struct GPU {
 | `pub fn render2d(&self, mesh: &Mesh2D)` | Render a 2D mesh (orthographic) |
 | `pub fn render_text2d(&self, text: &mut Text2D, camera: &Camera)` | Render screen-space text |
 | `pub fn render_text3d(&self, text: &mut Text3D, camera: &Camera)` | Render world-space text |
+
+### GpuStats
+
+Derives:
+- `Copy`, `Clone`, `Debug`, `Default`, `PartialEq`, `Eq`, `Hash`
+
+Implements:
+- `Display` (`textures 3 | buffers 8 | vaos 2 | programs 4 | fbos 1 | rbos 1`)
+
+```rust
+pub struct GpuStats {
+    pub textures: u32,       // images, font atlases, canvas attachments
+    pub buffers: u32,        // vertex, index, instance, storage buffers
+    pub vertex_arrays: u32,  // one per mesh
+    pub programs: u32,       // graphics + compute programs
+    pub framebuffers: u32,   // canvases (MSAA canvases use two)
+    pub renderbuffers: u32,  // canvas MSAA colour + depth/stencil storage
+}
+```
+
+Counts live GL objects: incremented when the engine creates one, decremented
+when it is deleted (saturating at zero). A count that keeps rising while the
+scene stays the same points at a missing `delete()`.
+
+| Signature | Description |
+|-----------|-------------|
+| `pub fn gpu_stats() -> GpuStats` | Read the counters (same as `GPU::stats`) |
+| `pub fn total(&self) -> u32` | Sum of all counters |
 
 ### RenderContext
 
@@ -2037,6 +2067,7 @@ pub struct InstanceBuffer {
 | `pub fn count(&self) -> u32` | Number of instances currently stored |
 | `pub fn len(&self) -> usize` | Number of instances as usize |
 | `pub fn is_empty(&self) -> bool` | True if no instances |
+| `pub fn delete(self)` | Free the GPU buffer |
 | `pub fn clear(&mut self)` | Remove all instances (O1) |
 | `pub fn capacity(&self) -> u32` | Allocated capacity (instances) |
 | `pub fn layouts(&self) -> &[(ATTRInfo, u32)]` | Attribute layout descriptions |
@@ -3762,7 +3793,7 @@ pub struct Timers {
 | `pub fn is_empty(&self) -> bool` | Empty? |
 | `pub fn get(&self, index: usize) -> Option<&Timer>` | Get timer by index |
 | `pub fn get_mut(&mut self, index: usize) -> Option<&mut Timer>` | Get mutable timer by index |
-| `pub fn tick_all(&mut self, dt: f64) -> Vec<usize>` | Tick all active timers; returns indices that elapsed |
+| `pub fn tick_all(&mut self, dt: f64, on_elapsed: impl FnMut(usize))` | Tick all active timers; calls `on_elapsed` for each that elapsed |
 | `pub fn tick_and_emit_all(&mut self, dt: f64, name: &str, events: &mut Events)` | Tick all and emit named events |
 | `pub fn iter(&self) -> impl Iterator<Item = &Timer>` | Iterator over all timers |
 | `pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Timer>` | Mutable iterator over all timers |

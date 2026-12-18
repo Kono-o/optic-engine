@@ -101,19 +101,7 @@ impl Timer {
     /// Crossing zero triggers the same completion logic as [`tick`](Timer::tick).
     /// Returns `true` if the timer finished as a result of this reduction.
     pub fn reduce(&mut self, amount: f64) -> bool {
-        if !self.active || self.paused || amount <= 0.0 {
-            return false;
-        }
-        self.time_left -= amount;
-        if self.time_left <= 0.0 {
-            if self.repeating {
-                self.time_left = self.wait_time;
-            } else {
-                self.active = false;
-            }
-            return true;
-        }
-        false
+        self.tick(amount)
     }
 
     /// Adds `amount` seconds to the remaining time, extending the timer.
@@ -289,15 +277,13 @@ impl Timers {
 
     /// Ticks all active timers by `dt` seconds.
     ///
-    /// Returns a vector of indices whose timers elapsed this frame.
-    pub fn tick_all(&mut self, dt: f64) -> Vec<usize> {
-        let mut elapsed = Vec::new();
+    /// Calls `on_elapsed` for each timer that elapsed this frame, passing its index.
+    pub fn tick_all(&mut self, dt: f64, mut on_elapsed: impl FnMut(usize)) {
         for (i, timer) in self.timers.iter_mut().enumerate() {
             if timer.tick(dt) {
-                elapsed.push(i);
+                on_elapsed(i);
             }
         }
-        elapsed
     }
 
     /// Ticks all active timers by `dt` seconds and emits a named signal for

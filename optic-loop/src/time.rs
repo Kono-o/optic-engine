@@ -50,6 +50,7 @@ impl FixedStepper {
             assert!(h > 0.0 && h.is_finite(), "invalid target_hz: {h}");
         }
         self.target_hz = hz;
+        self.accumulator = 0.0;
     }
 
     /// Current target rate.
@@ -103,11 +104,7 @@ impl FixedStepper {
             }
         }
 
-        self.last_alpha = if fixed_dt > 0.0 {
-            (self.accumulator / fixed_dt).clamp(0.0, 0.999999) as f32
-        } else {
-            0.0
-        };
+        self.last_alpha = (self.accumulator / fixed_dt).clamp(0.0, 0.999999) as f32;
 
         (steps, fixed_dt)
     }
@@ -130,6 +127,7 @@ impl FixedStepper {
 /// Select Uncapped for maximum throughput, VSync for tear-free display at monitor refresh, or
 /// Limited(fps) to target a specific frame rate via sleep-based pacing. Set this via
 /// Time::set_fps_limit() to control performance and power usage.
+#[derive(Clone, Copy, Debug)]
 pub enum FpsLimit {
     /// No frame-rate cap. Render as fast as the platform allows.
     Uncapped,
@@ -494,8 +492,12 @@ impl Time {
     }
 
     /// Blocks the current thread for the given fractional seconds.
+    ///
+    /// Does nothing if `secs` is negative, NaN, or infinite.
     pub fn sleep(&self, secs: f64) {
-        std::thread::sleep(std::time::Duration::from_secs_f64(secs));
+        if secs.is_finite() && secs > 0.0 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(secs));
+        }
     }
 
     /// Blocks the current thread for the given milliseconds.

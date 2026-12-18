@@ -313,6 +313,11 @@ impl MeshHandle {
                 gl::DeleteBuffers(1, &self.index_buffer_id);
             }
         }
+        crate::stats::deleted(crate::stats::GlObject::VertexArray);
+        crate::stats::deleted(crate::stats::GlObject::Buffer);
+        if self.has_indices {
+            crate::stats::deleted(crate::stats::GlObject::Buffer);
+        }
     }
 }
 
@@ -481,6 +486,8 @@ pub fn create_mesh_buffer() -> (u32, u32) {
         gl::GenVertexArrays(1, &mut v_id);
         gl::GenBuffers(1, &mut b_id);
     }
+    crate::stats::created(crate::stats::GlObject::VertexArray);
+    crate::stats::created(crate::stats::GlObject::Buffer);
     (v_id, b_id)
 }
 
@@ -545,6 +552,7 @@ pub fn resize_buffer(id: u32, size: usize) {
 pub fn create_index_buffer() -> u32 {
     let mut id = 0u32;
     unsafe { gl::GenBuffers(1, &mut id); }
+    crate::stats::created(crate::stats::GlObject::Buffer);
     id
 }
 
@@ -625,6 +633,7 @@ impl StorageBuffer {
     /// Deletes the GPU buffer.
     pub fn delete(self) {
         unsafe { gl::DeleteBuffers(1, &self.id); }
+        crate::stats::deleted(crate::stats::GlObject::Buffer);
     }
 
     fn bind(&self) {
@@ -635,6 +644,7 @@ impl StorageBuffer {
 fn create_storage_buffer() -> u32 {
     let mut id = 0u32;
     unsafe { gl::GenBuffers(1, &mut id); }
+    crate::stats::created(crate::stats::GlObject::Buffer);
     id
 }
 

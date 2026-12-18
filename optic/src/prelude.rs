@@ -31,7 +31,7 @@ pub use optic_render::asset::{
 };
 
 pub use optic_render::{
-    Camera, Canvas, CanvasDesc, FontFamily, FontStyle, GL, GPU,
+    Camera, Canvas, CanvasDesc, FontFamily, FontStyle, GL, GPU, GpuStats, gpu_stats,
     InstanceBuffer, InstanceDesc2D, InstanceDesc3D, Mesh2D, Mesh3D, MeshHandle,
     RenderContext, RenderTarget, Shader, Slot, StorageBuffer, Text2D, Text3D,
     Texture2D, Transform2D, Transform3D, WindowSurface, Workers,

@@ -26,6 +26,7 @@
 ///
 /// Each constant combines a SGR prefix (e.g. `\x1b[31m` for red foreground)
 /// and a reset suffix (`\x1b[0m`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ANSI {
     /// SGR escape sequence that begins the colour (e.g. `\x1b[31m`).
     pub prefix: &'static str,

@@ -246,6 +246,7 @@ mod context;
 mod glraw;
 pub mod handles;
 mod renderer;
+mod stats;
 pub mod text;
 mod util;
 
@@ -256,5 +257,6 @@ pub use context::*;
 pub use glraw::*;
 pub use handles::*;
 pub use renderer::*;
+pub use stats::{GpuStats, gpu_stats};
 pub use util::*;
 pub use asset::*;

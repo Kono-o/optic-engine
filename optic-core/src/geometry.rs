@@ -335,6 +335,8 @@ impl ClipDist {
     /// `near` must be ≥ 0 and `far` must be greater than `near` for the
     /// resulting projection matrix to be valid.
     pub fn new(near: f32, far: f32) -> ClipDist {
+        debug_assert!(near >= 0.0, "ClipDist::new: near must be >= 0, got {near}");
+        debug_assert!(far > near, "ClipDist::new: far must be > near ({near}), got {far}");
         ClipDist { near, far }
     }
 }
@@ -346,7 +348,7 @@ impl ClipDist {
 /// lines and uniform sizing, while perspective foreshortens distant objects.
 /// A developer chooses this when setting up a camera — ortho for 2D games
 /// or UI overlays, perspective for 3D scenes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CamProj {
     /// Orthographic projection — parallel projection where objects maintain
     /// their size regardless of distance from the camera. Ideal for 2D

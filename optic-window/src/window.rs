@@ -9,7 +9,7 @@
 //! Cursor behaviour is divided into three modes — grab, confine, and
 //! loopback — documented on the individual setter methods.
 
-use optic_core::{Coord2D, CoordOffset, Size2D};
+use optic_core::{Coord2D, CoordOffset, OpticError, OpticErrorKind, OpticResult, Size2D};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Window as WinitWindow};
 
@@ -68,15 +68,21 @@ impl Window {
     ///
     /// The window starts hidden — call [`set_visible`](Window::set_visible)`(true)`
     /// when ready, or let the game loop manage visibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OpticErrorKind::Init`] if the OS window cannot be created.
     #[allow(deprecated)]
-    pub fn new(el: &winit::event_loop::EventLoop<()>, title: &str, size: Size2D) -> Self {
+    pub fn new(el: &winit::event_loop::EventLoop<()>, title: &str, size: Size2D) -> OpticResult<Self> {
         let attrs = WinitWindow::default_attributes()
             .with_title(title)
             .with_inner_size(PhysicalSize::new(size.w, size.h))
             .with_visible(false);
-        let w = el.create_window(attrs).unwrap();
+        let w = el.create_window(attrs).map_err(|e| {
+            OpticError::new(OpticErrorKind::Init, &format!("failed to create window: {e}"))
+        })?;
         let arc = std::sync::Arc::new(w);
-        let window = Self {
+        Ok(Self {
             inner: Some(arc),
             prev_cursor_pos: Coord2D::zero(),
             cursor_delta: CoordOffset::zero(),
@@ -92,23 +98,28 @@ impl Window {
             cursor_loopback: false,
             min_size: None,
             max_size: None,
-        };
-        window
+        })
     }
 
     /// Create a new transparent window (requires a compositor that supports transparency).
     ///
     /// Same as [`new`](Window::new) but sets `with_transparent(true)` on the winit window.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OpticErrorKind::Init`] if the OS window cannot be created.
     #[allow(deprecated)]
-    pub fn new_transparent(el: &winit::event_loop::EventLoop<()>, title: &str, size: Size2D) -> Self {
+    pub fn new_transparent(el: &winit::event_loop::EventLoop<()>, title: &str, size: Size2D) -> OpticResult<Self> {
         let attrs = WinitWindow::default_attributes()
             .with_title(title)
             .with_inner_size(PhysicalSize::new(size.w, size.h))
             .with_visible(false)
             .with_transparent(true);
-        let w = el.create_window(attrs).unwrap();
+        let w = el.create_window(attrs).map_err(|e| {
+            OpticError::new(OpticErrorKind::Init, &format!("failed to create transparent window: {e}"))
+        })?;
         let arc = std::sync::Arc::new(w);
-        let window = Self {
+        Ok(Self {
             inner: Some(arc),
             prev_cursor_pos: Coord2D::zero(),
             cursor_delta: CoordOffset::zero(),
@@ -124,8 +135,7 @@ impl Window {
             cursor_loopback: false,
             min_size: None,
             max_size: None,
-        };
-        window
+        })
     }
 
     /// Close the window. The inner winit handle is dropped.

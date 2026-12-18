@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use crate::window::Window;
 use gilrs;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{ModifiersState, PhysicalKey};
 pub use winit::keyboard::KeyCode;
 
@@ -298,16 +298,16 @@ fn gamepad_button_from_gilrs(b: gilrs::Button) -> GamepadButton {
     }
 }
 
-fn gamepad_axis_from_gilrs(a: gilrs::Axis) -> GamepadAxis {
+fn gamepad_axis_from_gilrs(a: gilrs::Axis) -> Option<GamepadAxis> {
     use gilrs::Axis;
     match a {
-        Axis::LeftStickX => GamepadAxis::LeftX,
-        Axis::LeftStickY => GamepadAxis::LeftY,
-        Axis::RightStickX => GamepadAxis::RightX,
-        Axis::RightStickY => GamepadAxis::RightY,
-        Axis::LeftZ => GamepadAxis::LeftTrigger,
-        Axis::RightZ => GamepadAxis::RightTrigger,
-        _ => GamepadAxis::LeftX,
+        Axis::LeftStickX => Some(GamepadAxis::LeftX),
+        Axis::LeftStickY => Some(GamepadAxis::LeftY),
+        Axis::RightStickX => Some(GamepadAxis::RightX),
+        Axis::RightStickY => Some(GamepadAxis::RightY),
+        Axis::LeftZ => Some(GamepadAxis::LeftTrigger),
+        Axis::RightZ => Some(GamepadAxis::RightTrigger),
+        _ => None,
     }
 }
 
@@ -475,14 +475,15 @@ impl Events {
                     }
                 }
             }
-            WindowEvent::MouseWheel { delta, phase: TouchPhase::Moved, .. }
-            | WindowEvent::MouseWheel { delta, phase: TouchPhase::Started, .. } => {
+            WindowEvent::MouseWheel { delta, .. } => {
                 match delta {
                     MouseScrollDelta::LineDelta(x, y) => {
-                        self.mouse_scroll_line = Some((*x, *y));
+                        let base = self.mouse_scroll_line.unwrap_or((0.0, 0.0));
+                        self.mouse_scroll_line = Some((base.0 + x, base.1 + y));
                     }
                     MouseScrollDelta::PixelDelta(p) => {
-                        self.mouse_scroll_pixel = Some((p.x, p.y));
+                        let base = self.mouse_scroll_pixel.unwrap_or((0.0, 0.0));
+                        self.mouse_scroll_pixel = Some((base.0 + p.x, base.1 + p.y));
                     }
                 }
             }
@@ -547,11 +548,12 @@ impl Events {
                 }
             }
             gilrs::EventType::AxisChanged(axis, val, _) => {
-                let ga = gamepad_axis_from_gilrs(*axis);
-                let ai = gamepad_axis_index(&ga);
-                let axes: &mut [f32; 6] = &mut self.gamepad_axes[idx];
-                if ai < 6 {
-                    axes[ai] = *val;
+                if let Some(ga) = gamepad_axis_from_gilrs(*axis) {
+                    let ai = gamepad_axis_index(&ga);
+                    let axes: &mut [f32; 6] = &mut self.gamepad_axes[idx];
+                    if ai < 6 {
+                        axes[ai] = *val;
+                    }
                 }
             }
             _ => {}

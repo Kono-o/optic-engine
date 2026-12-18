@@ -57,7 +57,7 @@ pub enum OpticErrorKind {
 #[derive(Debug, Clone)]
 pub struct OpticError {
     pub kind: OpticErrorKind,
-    pub msg: String,
+    msg: String,
 }
 
 impl fmt::Display for OpticError {
@@ -66,6 +66,8 @@ impl fmt::Display for OpticError {
     }
 }
 
+impl std::error::Error for OpticError {}
+
 impl OpticError {
     /// Construct an error with a specific [`OpticErrorKind`] and message.
     pub fn new(kind: OpticErrorKind, msg: &str) -> Self {
@@ -73,6 +75,10 @@ impl OpticError {
             kind,
             msg: msg.to_string(),
         }
+    }
+    /// Returns the error message.
+    pub fn msg(&self) -> &str {
+        &self.msg
     }
     /// Construct a [`Custom`](OpticErrorKind::Custom) error.
     pub fn custom(msg: &str) -> Self {

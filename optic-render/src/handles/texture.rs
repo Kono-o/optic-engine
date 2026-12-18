@@ -63,6 +63,7 @@ pub fn create_texture(
     let mut id = 0u32;
     unsafe {
         gl::GenTextures(1, &mut id);
+        crate::stats::created(crate::stats::GlObject::Texture);
         GL::bind_texture_at(id, 0);
 
         let wrap_gl = match wrap {
@@ -122,5 +123,9 @@ pub fn create_texture(
 
 /// Deletes an OpenGL 2D texture by its ID.
 pub fn delete_texture(id: u32) {
+    if id == 0 {
+        return;
+    }
     unsafe { gl::DeleteTextures(1, &id); }
+    crate::stats::deleted(crate::stats::GlObject::Texture);
 }

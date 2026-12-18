@@ -243,6 +243,12 @@ impl GPU {
     /// Returns the OpenGL version string, e.g. `"4.6.0 NVIDIA 545.84"`.
     pub fn version(&self) -> &str { self.ctx.gl_ver() }
 
+    /// Live GL objects created by the engine (textures, buffers, programs, ...).
+    ///
+    /// Useful for spotting leaks: a count that keeps rising while the scene
+    /// stays the same means something is not being deleted.
+    pub fn stats(&self) -> crate::GpuStats { crate::gpu_stats() }
+
     /// Returns the GLSL version string, e.g. `"4.60"`.
     pub fn lang_version(&self) -> &str { self.ctx.glsl_ver() }
 
